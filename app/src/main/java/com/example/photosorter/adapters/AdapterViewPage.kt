@@ -6,7 +6,7 @@ import androidx.documentfile.provider.DocumentFile
 import androidx.recyclerview.widget.RecyclerView
 import com.example.photosorter.databinding.ItemImageShowcaseBinding
 
-class AdapterViewPage(private val images:List<DocumentFile>):
+class AdapterViewPage(private var images:MutableList<DocumentFile>):
     RecyclerView.Adapter<AdapterViewPage.ImageViewHolder>() {
 
     class ImageViewHolder(val binding: ItemImageShowcaseBinding):RecyclerView.ViewHolder(binding.root)
@@ -29,8 +29,10 @@ class AdapterViewPage(private val images:List<DocumentFile>):
         return images.getOrNull(position)
     }
 
-//    fun removeAt(position: Int) {
-//        val updated = images.toMutableList().apply { removeAt(position) }
-//        submitList(updated)
-//    }
+    fun removeAt(position: Int) {
+        if (position !in images.indices) return
+        images.removeAt(position)
+        notifyItemRemoved(position) // Сообщаем ViewPager2, что страница удалена
+        notifyItemRangeChanged(position, images.size) // Обновляем индексы оставшихся страниц
+    }
 }

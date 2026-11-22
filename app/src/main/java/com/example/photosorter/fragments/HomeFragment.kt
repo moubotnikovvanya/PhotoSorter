@@ -1,5 +1,6 @@
 package com.example.photosorter.fragments
 
+import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
 import android.util.Log
@@ -23,6 +24,10 @@ class HomeFragment : Fragment() {
         if (uri != null) {
             Log.i("PATH",uri.toString())
             try {
+                val takeFlags = Intent.FLAG_GRANT_READ_URI_PERMISSION or
+                        Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+                requireContext().contentResolver.takePersistableUriPermission(uri, takeFlags)
+
                 val viewModel: FragmentCommunicator by activityViewModels()
                 viewModel.uri = uri
                 findNavController().navigate(R.id.action_homeFragment_to_imagesGridFragment)

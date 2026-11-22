@@ -2,6 +2,7 @@ package com.example.photosorter.fragments
 
 import android.app.Dialog
 import android.content.Context
+import android.content.Intent
 import android.graphics.Color
 import android.graphics.drawable.ColorDrawable
 import android.net.Uri
@@ -16,16 +17,21 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.documentfile.provider.DocumentFile
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.activityViewModels
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.viewModelScope
 import androidx.navigation.fragment.findNavController
-import com.example.photosorter.ButtonSettings
 import com.example.photosorter.FragmentCommunicator
 import com.example.photosorter.R
 import com.example.photosorter.databinding.DialogAddButtonBinding
 import com.example.photosorter.databinding.FragmentSetUpButtonsBinding
+import com.example.photosorter.db_room.ButtonSettings
+import com.example.photosorter.db_room.DbViewModel
 import com.google.android.material.button.MaterialButton
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 class EditButtonsFragment:Fragment() {
 
@@ -35,6 +41,9 @@ class EditButtonsFragment:Fragment() {
     var choosenUri:Uri? = null
     var list_buttons:MutableList<ButtonSettings> = mutableListOf<ButtonSettings>()
 
+    private lateinit var dbViewModel: DbViewModel
+
+
     override fun onCreateView(
         inflater: LayoutInflater,
         container: ViewGroup?,
@@ -42,6 +51,18 @@ class EditButtonsFragment:Fragment() {
     ): View? {
 
         _binding = FragmentSetUpButtonsBinding.inflate(inflater,container,false)
+        dbViewModel = ViewModelProvider(this).get(DbViewModel::class.java)
+
+        viewLifecycleOwner.lifecycleScope.launch(Dispatchers.IO) {
+            list_buttons = dbViewModel.readSettings() as MutableList<ButtonSettings>
+            withContext(Dispatchers.Main){
+                renderButtons()
+            }
+        }
+        binding.buttonSaveButtonsSettings.setOnClickListener(){
+            dbViewModel.addSettings(list_buttons)
+            findNavController().navigateUp()
+        }
 
         return binding.root
     }
@@ -84,15 +105,17 @@ class EditButtonsFragment:Fragment() {
         val title = dialog_binding.editTextButtonName.text
         dialog_binding.buttonSaveSettings.setOnClickListener(){
             if (choosenUri != null){
-
-                list_buttons?.add(
+                list_buttons.add(
                     ButtonSettings(
+                        id = null,
                         title = title.toString(),
-                        targetDir = DocumentFile.fromTreeUri(requireContext(), choosenUri!!)!!
+                        uri =  choosenUri!!
                     )
                 )
                 main_dialog.dismiss()
                 renderButtons()
+            }else{
+                Toast.makeText(requireContext(),"Директория не выбрана", Toast.LENGTH_LONG).show()
             }
         }
 
@@ -102,21 +125,28 @@ class EditButtonsFragment:Fragment() {
 
     private fun renderButtons() {
         binding.linearLayoutButtonsLeft.removeAllViews()
-        list_buttons?.forEach { param ->
+        list_buttons.forEach { param ->
             val button = MaterialButton(requireContext()).apply {
                 text = param.title
                 setOnClickListener {
-                    Toast.makeText(requireContext(),param.targetDir.name,Toast.LENGTH_LONG).show()  // ..........................
+                    Toast.makeText(
+                        requireContext(),
+                        DocumentFile.fromTreeUri(context, param.uri)!!.name,
+                        Toast.LENGTH_LONG
+                    ).show()
                 }
             }
             binding.linearLayoutButtonsLeft.addView(button)
         }
     }
 
-    private val openDirectoryLauncher = registerForActivityResult(
-        ActivityResultContracts.OpenDocumentTree()
-    ) { uri: Uri? ->
+    private val openDirectoryLauncher = registerForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri: Uri? ->
         if (uri != null) {
+
+            val takeFlags = Intent.FLAG_GRANT_READ_URI_PERMISSION or
+                    Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+            requireContext().contentResolver.takePersistableUriPermission(uri, takeFlags)
+
             Log.i("PATH",uri.toString())
             try {
                 choosenUri = uri

@@ -10,7 +10,3 @@ class FragmentCommunicator:ViewModel() {
     var position: Int? = null
 }
 
-data class ButtonSettings(
-    val title:String,
-    val targetDir:DocumentFile
-)

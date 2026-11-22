@@ -27,5 +27,14 @@
 
     </androidx.viewpager2.widget.ViewPager2>
 
+    <LinearLayout
+        android:id="@+id/lin_lay_but_left_showcase"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        app:layout_constraintBottom_toBottomOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toTopOf="parent"></LinearLayout>
+
 
 </androidx.constraintlayout.widget.ConstraintLayout>

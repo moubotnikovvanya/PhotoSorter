@@ -6,15 +6,20 @@ import android.provider.DocumentsContract
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import android.widget.Toast
 import androidx.documentfile.provider.DocumentFile
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.activityViewModels
+import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.lifecycleScope
 import androidx.navigation.fragment.findNavController
 import com.example.photosorter.adapters.AdapterViewPage
 import com.example.photosorter.FragmentCommunicator
 import com.example.photosorter.R
 import com.example.photosorter.databinding.FragmentImageShowcaseBinding
+import com.example.photosorter.db_room.ButtonSettings
+import com.example.photosorter.db_room.DbViewModel
+import com.google.android.material.button.MaterialButton
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -24,6 +29,8 @@ class ImageShowcaseFragment: Fragment() {
     var _binding:FragmentImageShowcaseBinding? = null
     val binding get() = _binding!!
 
+    lateinit var list_buttons:List<ButtonSettings>
+    lateinit var dbViewModel: DbViewModel
 
     override fun onCreateView(
         inflater: LayoutInflater,
@@ -33,38 +40,56 @@ class ImageShowcaseFragment: Fragment() {
 
         _binding = FragmentImageShowcaseBinding.inflate(inflater,container,false)
 
-        val viewModel: FragmentCommunicator by activityViewModels()
-
-        val adapter = AdapterViewPage(viewModel.images!!)
-        binding.viewPager.adapter = adapter
-        binding.viewPager.setCurrentItem(viewModel.position!!,false)
 
 
 
-//        binding.buttonMove.setOnClickListener {
-//            val position = binding.viewPager.currentItem
-//            val currentFile = adapter.getFileAt(position) ?: return@setOnClickListener
-//
-//            viewLifecycleOwner.lifecycleScope.launch {
-//                val isMoved = withContext(Dispatchers.IO) {
-//                    moveDocumentFile(
-//                        requireContext(),
-//                        currentFile,
-//                        DocumentFile.fromTreeUri(requireContext(), viewModel.uri!!)!!,
-//                        targetDir
-//                    )
-//                }
-//                if (isMoved) {
-//                    adapter.removeAt(position)
-//                    // ViewPager2 автоматически переключится на соседний элемент
-//                }
-//            }
-//        }
+        dbViewModel = ViewModelProvider(this).get(DbViewModel::class.java)
+        viewLifecycleOwner.lifecycleScope.launch(Dispatchers.IO) {
+            list_buttons = dbViewModel.readSettings()
+            withContext(Dispatchers.Main){
+                renderButtons(list_buttons)
+            }
+        }
+
+
 
         return binding.root
     }
 
+    fun renderButtons(list:List<ButtonSettings>){
+        val viewModel: FragmentCommunicator by activityViewModels()
+        val adapter = AdapterViewPage(viewModel.images!! as MutableList<DocumentFile>)
+        binding.viewPager.adapter = adapter
+        binding.viewPager.setCurrentItem(viewModel.position!!,false)
 
+        list.forEach { param ->
+            val button = MaterialButton(requireContext()).apply {
+                text = param.title
+                setOnClickListener {
+                    it.isClickable = false
+
+                    val position = binding.viewPager.currentItem
+                    val currentFile = adapter.getFileAt(position) ?: return@setOnClickListener
+
+                    viewLifecycleOwner.lifecycleScope.launch {
+                        val isMoved = withContext(Dispatchers.IO) {
+                            moveDocumentFile(
+                                requireContext(),
+                                currentFile,
+                                DocumentFile.fromTreeUri(requireContext(), viewModel.uri!!)!!,
+                                DocumentFile.fromTreeUri(requireContext(),param.uri)!!
+                            )
+                        }
+                        if (isMoved) {
+                            adapter.removeAt(position)
+                        }
+                    }
+                    it.isClickable = true
+                }
+            }
+            binding.linLayButLeftShowcase.addView(button)
+        }
+    }
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
@@ -90,7 +115,13 @@ class ImageShowcaseFragment: Fragment() {
 
 
 
-    fun moveDocumentFile(context: Context,sourceFile: DocumentFile,sourceParent: DocumentFile,targetParent: DocumentFile): Boolean {
+    fun moveDocumentFile(
+        context: Context,
+        sourceFile: DocumentFile,
+        sourceParent: DocumentFile,
+        targetParent: DocumentFile
+    ): Boolean {
+        if(sourceParent.uri == targetParent.uri) return false
         return try {
             val movedUri = DocumentsContract.moveDocument(
                 context.contentResolver,
