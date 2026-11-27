@@ -87,7 +87,12 @@ class ImageShowcaseFragment: Fragment() {
                     it.isClickable = true
                 }
             }
-            binding.linLayButLeftShowcase.addView(button)
+            if(param.position_right){
+                binding.linLayButRightShowcase.addView(button)
+            }else{
+                binding.linLayButLeftShowcase.addView(button)
+            }
+
         }
     }
 
