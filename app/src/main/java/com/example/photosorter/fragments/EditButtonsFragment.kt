@@ -13,6 +13,7 @@ import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.view.Window
+import android.widget.LinearLayout
 import android.widget.Switch
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
@@ -99,6 +100,9 @@ class EditButtonsFragment:Fragment() {
     }
 
     private fun removeButton() {
+        if(selectedButton == -1 || list_buttons.any{selectedButton == it.id}){
+            return
+        }
         MaterialAlertDialogBuilder(requireContext())
             .setTitle("Подтверждение")
             .setMessage("Вы уверены, что хотите удалить кнопку ${list_buttons[selectedButton].title}?")
@@ -161,26 +165,35 @@ class EditButtonsFragment:Fragment() {
 
     private fun renderButtons() {
         binding.linearLayoutButtonsLeft.removeAllViews()
-        list_buttons.forEachIndexed { index, param ->
-            val button = MaterialButton(requireContext()).apply {
-                text = param.title
-                backgroundTintList = ColorStateList.valueOf(Color.parseColor("#bbf2df"))
-                setOnClickListener { but ->
-                    Toast.makeText(
-                        requireContext(),
-                        DocumentFile.fromTreeUri(context, param.uri)!!.name,
-                        Toast.LENGTH_LONG
-                    ).show()
-                    selectedButton = index
-                    binding.linearLayoutButtonsLeft.children.forEach { view ->
-                        view.setBackgroundColor(Color.parseColor("#bbf2df"))
-                    }
-                    binding.linearLayoutButtonsRight.children.forEach { view ->
-                        view.setBackgroundColor(Color.parseColor("#bbf2df"))
-                    }
-                    setBackgroundColor(Color.CYAN)
+        binding.linearLayoutButtonsRight.removeAllViews()
 
+        var containerView:LinearLayout
+        var defaultButtonColor:ColorStateList
+        list_buttons.forEachIndexed { index, param ->
+            if(param.position_right){
+                containerView = binding.linearLayoutButtonsLeft
+            }else{
+                containerView = binding.linearLayoutButtonsRight
+            }
+            val button = layoutInflater.inflate(R.layout.example_button,containerView,false) as MaterialButton
+
+            button.text = param.title
+            defaultButtonColor = button.backgroundTintList!!
+            button.setOnClickListener { but ->
+                Toast.makeText(
+                    requireContext(),
+                    DocumentFile.fromTreeUri(requireContext(), param.uri)!!.name,
+                    Toast.LENGTH_LONG
+                ).show()
+                selectedButton = index
+                // Изменение цвета
+                binding.linearLayoutButtonsLeft.children.forEach { view ->
+                    view.backgroundTintList = defaultButtonColor
                 }
+                binding.linearLayoutButtonsRight.children.forEach { view ->
+                    view.backgroundTintList = defaultButtonColor
+                }
+                button.backgroundTintList = ColorStateList.valueOf(Color.CYAN)
             }
             if(param.position_right){
                 binding.linearLayoutButtonsRight.addView(button)

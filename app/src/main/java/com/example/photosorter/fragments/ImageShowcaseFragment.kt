@@ -6,6 +6,7 @@ import android.provider.DocumentsContract
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import android.widget.LinearLayout
 import android.widget.Toast
 import androidx.documentfile.provider.DocumentFile
 import androidx.fragment.app.Fragment
@@ -62,31 +63,38 @@ class ImageShowcaseFragment: Fragment() {
         binding.viewPager.adapter = adapter
         binding.viewPager.setCurrentItem(viewModel.position!!,false)
 
+        var containerView: LinearLayout
         list.forEach { param ->
-            val button = MaterialButton(requireContext()).apply {
-                text = param.title
-                setOnClickListener {
-                    it.isClickable = false
-
-                    val position = binding.viewPager.currentItem
-                    val currentFile = adapter.getFileAt(position) ?: return@setOnClickListener
-
-                    viewLifecycleOwner.lifecycleScope.launch {
-                        val isMoved = withContext(Dispatchers.IO) {
-                            moveDocumentFile(
-                                requireContext(),
-                                currentFile,
-                                DocumentFile.fromTreeUri(requireContext(), viewModel.uri!!)!!,
-                                DocumentFile.fromTreeUri(requireContext(),param.uri)!!
-                            )
-                        }
-                        if (isMoved) {
-                            adapter.removeAt(position)
-                        }
-                    }
-                    it.isClickable = true
-                }
+            if(param.position_right){
+                containerView = binding.linLayButLeftShowcase
+            }else{
+                containerView = binding.linLayButRightShowcase
             }
+            val button = layoutInflater.inflate(R.layout.example_button,containerView,false) as MaterialButton
+
+            button.text = param.title
+            button.setOnClickListener {
+                it.isClickable = false
+
+                val position = binding.viewPager.currentItem
+                val currentFile = adapter.getFileAt(position) ?: return@setOnClickListener
+
+                viewLifecycleOwner.lifecycleScope.launch {
+                    val isMoved = withContext(Dispatchers.IO) {
+                        moveDocumentFile(
+                            requireContext(),
+                            currentFile,
+                            DocumentFile.fromTreeUri(requireContext(), viewModel.uri!!)!!,
+                            DocumentFile.fromTreeUri(requireContext(),param.uri)!!
+                        )
+                    }
+                    if (isMoved) {
+                        adapter.removeAt(position)
+                    }
+                }
+                it.isClickable = true
+            }
+
             if(param.position_right){
                 binding.linLayButRightShowcase.addView(button)
             }else{
