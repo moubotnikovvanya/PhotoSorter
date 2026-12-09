@@ -1,13 +1,13 @@
 package com.example.photosorter.fragments
 
 import android.content.Context
+import android.net.Uri
 import android.os.Bundle
 import android.provider.DocumentsContract
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.widget.LinearLayout
-import android.widget.Toast
 import androidx.documentfile.provider.DocumentFile
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.activityViewModels
@@ -29,9 +29,12 @@ class ImageShowcaseFragment: Fragment() {
 
     var _binding:FragmentImageShowcaseBinding? = null
     val binding get() = _binding!!
+    val viewModel: FragmentCommunicator by activityViewModels()
+    var moved_images =  mutableListOf<Pair<Uri,Uri>>()
 
     lateinit var list_buttons:List<ButtonSettings>
     lateinit var dbViewModel: DbViewModel
+    lateinit var adapter:AdapterViewPage
 
     override fun onCreateView(
         inflater: LayoutInflater,
@@ -58,10 +61,12 @@ class ImageShowcaseFragment: Fragment() {
     }
 
     fun renderButtons(list:List<ButtonSettings>){
-        val viewModel: FragmentCommunicator by activityViewModels()
-        val adapter = AdapterViewPage(viewModel.images!! as MutableList<DocumentFile>)
+        adapter = AdapterViewPage(viewModel.images!!.toMutableList<DocumentFile>())
+
         binding.viewPager.adapter = adapter
         binding.viewPager.setCurrentItem(viewModel.position!!,false)
+
+
 
         var containerView: LinearLayout
         list.forEach { param ->
@@ -111,6 +116,17 @@ class ImageShowcaseFragment: Fragment() {
 
         binding.toolbar.setOnMenuItemClickListener { menu ->
             when(menu.itemId){
+                R.id.undo -> {
+                    if (moved_images.isNotEmpty()){
+                        undo_moveDocFile(
+                            requireContext(),
+                            DocumentFile.fromTreeUri(requireContext(),moved_images.last().first)!!,
+                            DocumentFile.fromTreeUri(requireContext(),moved_images.last().second)!!,
+                            DocumentFile.fromTreeUri(requireContext(), viewModel.uri!!)!!
+                        )
+                    }
+                    true
+                }
                 R.id.copy -> {
                     true
                 }
@@ -142,6 +158,30 @@ class ImageShowcaseFragment: Fragment() {
                 sourceParent.uri,
                 targetParent.uri
             )
+            if (movedUri != null) moved_images.add(Pair(movedUri,targetParent.uri))
+            movedUri != null
+        } catch (e: Exception) {
+            false
+        }
+    }
+    fun undo_moveDocFile(
+        context: Context,
+        sourceFile: DocumentFile,
+        sourceParent: DocumentFile,
+        targetParent: DocumentFile
+    ): Boolean {
+        if(sourceParent.uri == targetParent.uri) return false
+        return try {
+            val movedUri = DocumentsContract.moveDocument(
+                context.contentResolver,
+                sourceFile.uri,
+                sourceParent.uri,
+                targetParent.uri
+            )
+            moved_images.removeAt(moved_images.size - 1)
+            if(movedUri != null){
+                (binding.viewPager.adapter as AdapterViewPage).addAt(binding.viewPager.currentItem, DocumentFile.fromTreeUri(requireContext(),movedUri)!!)
+            }
             movedUri != null
         } catch (e: Exception) {
             false

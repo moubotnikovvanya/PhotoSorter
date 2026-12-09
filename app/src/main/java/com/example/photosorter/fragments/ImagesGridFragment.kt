@@ -77,10 +77,7 @@ class ImagesGridFragment : Fragment() {
                 return@filter true
             }else
                 return@filter false
-        //        val imageExtensions = setOf("jpg", "jpeg", "png", "gif", "webp", "bmp", "heic", "heif")
-//            val extension = file.name?.substringAfterLast('.', "")?.lowercase()
-//            extension in imageExtensions
-        }
+        }.sortedByDescending { it.lastModified() }
     }
 
     interface TransitionBetweenFragments{

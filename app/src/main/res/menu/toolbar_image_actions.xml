@@ -3,6 +3,11 @@
     xmlns:app="http://schemas.android.com/apk/res-auto">
 
     <item
+        android:id="@+id/undo"
+        android:title="Отмена"
+        android:icon="@drawable/icon_undo"
+        app:showAsAction="always"/>
+    <item
         android:id="@+id/copy"
         android:title="Копировать"
         android:icon="@drawable/icon_copy"
@@ -11,5 +16,5 @@
         android:id="@+id/delete"
         android:title="Удалить"
         android:icon="@drawable/icon_trash"
-        app:showAsAction="always"/>
+        app:showAsAction="collapseActionView"/>
 </menu>
