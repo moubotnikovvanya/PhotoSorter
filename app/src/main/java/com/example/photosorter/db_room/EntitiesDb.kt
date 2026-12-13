@@ -25,6 +25,7 @@ data class ButtonSettings(
     @PrimaryKey(autoGenerate = true)val id:Int?,
     @ColumnInfo(name = "title") val title:String,
     @ColumnInfo(name = "uri") val uri: Uri,
-    @ColumnInfo(name = "position_right") val position_right:Boolean
+    @ColumnInfo(name = "position_right") val position_right:Boolean,
+    @ColumnInfo(name = "section_number") val section_number:Int
 )
 

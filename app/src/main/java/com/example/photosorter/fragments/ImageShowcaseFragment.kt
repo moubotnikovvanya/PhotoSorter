@@ -49,7 +49,7 @@ class ImageShowcaseFragment: Fragment() {
 
         dbViewModel = ViewModelProvider(this).get(DbViewModel::class.java)
         viewLifecycleOwner.lifecycleScope.launch(Dispatchers.IO) {
-            list_buttons = dbViewModel.readSettings()
+            list_buttons = dbViewModel.readSettings(1)                                  ////////////////////////////////////////
             withContext(Dispatchers.Main){
                 renderButtons(list_buttons)
             }

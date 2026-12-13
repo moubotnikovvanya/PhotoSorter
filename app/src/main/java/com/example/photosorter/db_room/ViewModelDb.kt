@@ -15,14 +15,14 @@ class DbViewModel(application: Application): AndroidViewModel(application){
         repository = DbRepository(dao)
     }
 
-    fun addSettings(item: List<ButtonSettings>){
+    fun addSettings(section: Int,item: List<ButtonSettings>){
         viewModelScope.launch(Dispatchers.IO) {
-            repository.addSettings(item)
+            repository.addSettings(section,item)
         }
     }
 
-    fun readSettings():List<ButtonSettings>{
-        return repository.readSetting()
+    fun readSettings(section:Int):List<ButtonSettings>{
+        return repository.readSetting(section.toInt())
     }
 
     fun updateSetting(item: ButtonSettings){

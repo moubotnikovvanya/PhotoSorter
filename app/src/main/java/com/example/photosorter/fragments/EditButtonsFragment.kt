@@ -21,6 +21,7 @@ import androidx.core.view.children
 import androidx.documentfile.provider.DocumentFile
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.activityViewModels
+import androidx.fragment.app.viewModels
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.lifecycleScope
@@ -34,8 +35,11 @@ import com.example.photosorter.db_room.ButtonSettings
 import com.example.photosorter.db_room.DbViewModel
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import com.google.android.material.tabs.TabLayout
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -44,9 +48,7 @@ class EditButtonsFragment:Fragment() {
     var _binding:FragmentSetUpButtonsBinding? = null
     val binding get() = _binding!!
 
-    var choosenUri:Uri? = null
-    var list_buttons:MutableList<ButtonSettings> = mutableListOf<ButtonSettings>()
-    var selectedButton:Int = -1
+
 
     private lateinit var dbViewModel: DbViewModel
 
@@ -61,16 +63,8 @@ class EditButtonsFragment:Fragment() {
         _binding = FragmentSetUpButtonsBinding.inflate(inflater,container,false)
         dbViewModel = ViewModelProvider(this).get(DbViewModel::class.java)
 
-        viewLifecycleOwner.lifecycleScope.launch(Dispatchers.IO) {
-            list_buttons = dbViewModel.readSettings() as MutableList<ButtonSettings>
-            withContext(Dispatchers.Main){
-                renderButtons()
-            }
-        }
-        binding.buttonSaveButtonsSettings.setOnClickListener(){
-            dbViewModel.addSettings(list_buttons)
-            findNavController().navigateUp()
-        }
+
+
 
         return binding.root
     }
@@ -80,14 +74,19 @@ class EditButtonsFragment:Fragment() {
 
         binding.toolbarEditButtons.inflateMenu(R.menu.toolbar_edit_buttons_actions)
 
+        val sharedTabsViewModel: SharedTabsViewModel by viewModels()
         binding.toolbarEditButtons.setOnMenuItemClickListener { menu ->
             when(menu.itemId){
                 R.id.add -> {
-                    addDialog(requireContext())
+                    sharedTabsViewModel.sendAction(
+                        ToolbarToSectionInterface.action_add
+                    )
                     true
                 }
                 R.id.delete -> {
-                    removeButton()
+                    sharedTabsViewModel.sendAction(
+                        ToolbarToSectionInterface.action_remove
+                    )
                     true
                 }
                 else -> false
@@ -97,129 +96,50 @@ class EditButtonsFragment:Fragment() {
             findNavController().navigateUp()
         }
 
-    }
+        // Загружаем первую вкладку только при первом запуске экрана
+//        if (savedInstanceState == null) {
+//            replaceFragment(SectionFragment.newInstance(1))
+//        }
 
-    private fun removeButton() {
-        if(selectedButton == -1 || list_buttons.any{selectedButton == it.id}){
-            return
-        }
-        MaterialAlertDialogBuilder(requireContext())
-            .setTitle("Подтверждение")
-            .setMessage("Вы уверены, что хотите удалить кнопку ${list_buttons[selectedButton].title}?")
-            .setPositiveButton("Да") { dialog, _ ->
-                viewLifecycleOwner.lifecycleScope.launch(Dispatchers.IO) {
-                    dbViewModel.deleteSetting(list_buttons[selectedButton])
-                    list_buttons.removeAt(selectedButton)
-                    withContext(Dispatchers.Main){
-                        renderButtons()
-                        dialog.dismiss()
-                    }
+        // Обработка нажатий на вкладки
+        binding.tabLayout.addOnTabSelectedListener(object : TabLayout.OnTabSelectedListener {
+            override fun onTabSelected(tab: TabLayout.Tab?) {
+                val selectedFragment = when (tab?.position) {
+                    2 -> SectionFragment.newInstance(3)
+                    1 -> SectionFragment.newInstance(2)
+                    else -> SectionFragment.newInstance(1)
                 }
+                replaceFragment(selectedFragment)
             }
-            .setNegativeButton("Нет") { dialog, _ ->
-                dialog.dismiss()
+
+            override fun onTabUnselected(tab: TabLayout.Tab?) {
+                // Вызывается при уходе с вкладки (обычно оставляют пустым)
             }
-            .show()
+
+            override fun onTabReselected(tab: TabLayout.Tab?) {
+                // Вызывается при повторном нажатии на уже активную вкладку
+            }
+        })
     }
 
-    fun addDialog(context: Context) {
-        val main_dialog = Dialog(context)
-        val dialog_binding = DialogAddButtonBinding.inflate(LayoutInflater.from(context))
-
-        main_dialog.requestWindowFeature(Window.FEATURE_NO_TITLE)
-        main_dialog.setContentView(dialog_binding.root)
-        main_dialog.setCancelable(true)
-        main_dialog.window?.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
-
-        dialog_binding.buttonChooseDirectory.setOnClickListener(){
-            openDirectoryLauncher.launch(null)
-        }
-        dialog_binding.switchPosition.setOnCheckedChangeListener { switch, checked ->
-            if(checked){
-                switch.setText("Справа")
-            }else{
-                switch.setText("Слева")
-            }
-        }
-        val title = dialog_binding.editTextButtonName.text
-        dialog_binding.buttonSaveSettings.setOnClickListener(){
-            if (choosenUri != null){
-                list_buttons.add(
-                    ButtonSettings(
-                        id = null,
-                        title = title.toString(),
-                        uri =  choosenUri!!,
-                        position_right = dialog_binding.switchPosition.isChecked
-                    )
-                )
-                main_dialog.dismiss()
-                renderButtons()
-            }else{
-                Toast.makeText(requireContext(),"Директория не выбрана", Toast.LENGTH_LONG).show()
-            }
-        }
-
-        main_dialog.show()
-        choosenUri = null
+    private fun replaceFragment(fragment: Fragment) {
+        childFragmentManager.beginTransaction()
+            .replace(binding.fragmentContainerView.id, fragment)
+            .commit()
     }
 
-    private fun renderButtons() {
-        binding.linearLayoutButtonsLeft.removeAllViews()
-        binding.linearLayoutButtonsRight.removeAllViews()
-
-        var containerView:LinearLayout
-        var defaultButtonColor:ColorStateList
-        list_buttons.forEachIndexed { index, param ->
-            if(param.position_right){
-                containerView = binding.linearLayoutButtonsLeft
-            }else{
-                containerView = binding.linearLayoutButtonsRight
-            }
-            val button = layoutInflater.inflate(R.layout.example_button,containerView,false) as MaterialButton
-
-            button.text = param.title
-            defaultButtonColor = button.backgroundTintList!!
-            button.setOnClickListener { but ->
-                Toast.makeText(
-                    requireContext(),
-                    DocumentFile.fromTreeUri(requireContext(), param.uri)!!.name,
-                    Toast.LENGTH_LONG
-                ).show()
-                selectedButton = index
-                // Изменение цвета
-                binding.linearLayoutButtonsLeft.children.forEach { view ->
-                    view.backgroundTintList = defaultButtonColor
-                }
-                binding.linearLayoutButtonsRight.children.forEach { view ->
-                    view.backgroundTintList = defaultButtonColor
-                }
-                button.backgroundTintList = ColorStateList.valueOf(Color.CYAN)
-            }
-            if(param.position_right){
-                binding.linearLayoutButtonsRight.addView(button)
-            }else{
-                binding.linearLayoutButtonsLeft.addView(button)
+    sealed interface ToolbarToSectionInterface{
+        data object action_add : ToolbarToSectionInterface
+        data object action_remove : ToolbarToSectionInterface
+    }
+    class SharedTabsViewModel: ViewModel(){
+        private val _actions = MutableSharedFlow<ToolbarToSectionInterface>()
+        val actions = _actions.asSharedFlow()
+        fun sendAction(action: ToolbarToSectionInterface){
+            viewModelScope.launch {
+                _actions.emit(action)
             }
         }
     }
-
-    private val openDirectoryLauncher = registerForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri: Uri? ->
-        if (uri != null) {
-
-            val takeFlags = Intent.FLAG_GRANT_READ_URI_PERMISSION or
-                    Intent.FLAG_GRANT_WRITE_URI_PERMISSION
-            requireContext().contentResolver.takePersistableUriPermission(uri, takeFlags)
-
-            Log.i("PATH",uri.toString())
-            try {
-                choosenUri = uri
-            }catch (e:Exception){
-                Log.i("FOLDER_ERROR",e.toString())
-            }
-
-
-        }
-    }
-
 
 }
