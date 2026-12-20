@@ -12,11 +12,13 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
+import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.preferencesDataStore
 import androidx.fragment.app.FragmentActivity
 import androidx.navigation.fragment.NavHostFragment
 import com.example.photosorter.databinding.ActivityMainBinding
-
-private var _binding: ActivityMainBinding? = null
 
 
 class MainActivity : AppCompatActivity() {
@@ -29,4 +31,11 @@ class MainActivity : AppCompatActivity() {
         val binding = ActivityMainBinding.inflate(layoutInflater)
         setContentView(binding.root) // setContentView(R.layout.activity_main)
     }
+}
+
+
+val Context.dataStore: DataStore<Preferences> by preferencesDataStore(name = "settings")
+
+object prefNames{
+    val section = intPreferencesKey("SECTION")
 }

@@ -17,11 +17,15 @@ import androidx.navigation.fragment.findNavController
 import com.example.photosorter.adapters.AdapterViewPage
 import com.example.photosorter.FragmentCommunicator
 import com.example.photosorter.R
+import com.example.photosorter.dataStore
 import com.example.photosorter.databinding.FragmentImageShowcaseBinding
 import com.example.photosorter.db_room.ButtonSettings
 import com.example.photosorter.db_room.DbViewModel
+import com.example.photosorter.prefNames
 import com.google.android.material.button.MaterialButton
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -45,13 +49,18 @@ class ImageShowcaseFragment: Fragment() {
         _binding = FragmentImageShowcaseBinding.inflate(inflater,container,false)
 
 
-
+        val prefFlow: Flow<Int> = requireContext().dataStore.data.map { preferences ->
+            preferences[prefNames.section] ?: 1
+        }
 
         dbViewModel = ViewModelProvider(this).get(DbViewModel::class.java)
         viewLifecycleOwner.lifecycleScope.launch(Dispatchers.IO) {
-            list_buttons = dbViewModel.readSettings(1)                                  ////////////////////////////////////////
-            withContext(Dispatchers.Main){
-                renderButtons(list_buttons)
+
+            prefFlow.collect{ section ->
+                list_buttons = dbViewModel.readSettings(section)                                  ////////////////////////////////////////
+                withContext(Dispatchers.Main){
+                    renderButtons(list_buttons)
+                }
             }
         }
 

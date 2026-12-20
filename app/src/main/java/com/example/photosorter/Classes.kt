@@ -10,3 +10,4 @@ class FragmentCommunicator:ViewModel() {
     var position: Int? = null
 }
 
+

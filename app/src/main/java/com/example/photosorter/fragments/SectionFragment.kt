@@ -18,6 +18,7 @@ import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.os.bundleOf
 import androidx.core.view.children
+import androidx.datastore.preferences.core.edit
 import androidx.documentfile.provider.DocumentFile
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.viewModels
@@ -27,16 +28,22 @@ import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.navigation.fragment.findNavController
 import com.example.photosorter.R
+import com.example.photosorter.dataStore
 import com.example.photosorter.databinding.DialogAddButtonBinding
 import com.example.photosorter.databinding.FragmentSectionBinding
 import com.example.photosorter.db_room.ButtonSettings
 import com.example.photosorter.db_room.DbViewModel
+import com.example.photosorter.prefNames
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.io.File
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 class SectionFragment:Fragment(){
 
@@ -69,35 +76,47 @@ class SectionFragment:Fragment(){
     ): View? {
         _binding = FragmentSectionBinding.inflate(inflater,container,false)
 
-        section = (arguments?.getInt(ARG_SECTION) ?: 1)
-        dbViewModel = ViewModelProvider(this).get(DbViewModel::class.java)
+        try {
+            section = (arguments?.getInt(ARG_SECTION) ?: 1)
+            dbViewModel = ViewModelProvider(this).get(DbViewModel::class.java)
 
 
-        binding.buttonSaveButtonsSettings.setOnClickListener(){
-            dbViewModel.addSettings(section.toInt(),list_buttons)
-            findNavController().navigateUp()
-        }
-
-        viewLifecycleOwner.lifecycleScope.launch {
-            list_buttons = withContext(Dispatchers.IO){
-                dbViewModel.readSettings(section) as MutableList<ButtonSettings>
+            binding.buttonSaveButtonsSettings.setOnClickListener(){
+                viewLifecycleOwner.lifecycleScope.launch {
+                    requireContext().dataStore.updateData {
+                        it.toMutablePreferences().also { preferences ->
+                            preferences[prefNames.section] = section
+                        }
+                    }
+                }
+                dbViewModel.addSettings(section.toInt(),list_buttons)
+                findNavController().navigateUp()
             }
-            if (!isAdded || view == null) return@launch
 
-            withContext(Dispatchers.Main){
-                renderButtons()
+            viewLifecycleOwner.lifecycleScope.launch {
+                list_buttons = withContext(Dispatchers.IO){
+                    dbViewModel.readSettings(section) as MutableList<ButtonSettings>
+                }
+                if (!isAdded || view == null) return@launch
+
+                withContext(Dispatchers.Main){
+                    renderButtons()
+                }
             }
-        }
-        viewLifecycleOwner.lifecycleScope.launch {
-            viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED){
-                sharedViewModel.actions.collect{ action ->
-                    when(action){
-                        EditButtonsFragment.ToolbarToSectionInterface.action_add -> addDialog(requireContext())
-                        EditButtonsFragment.ToolbarToSectionInterface.action_remove -> removeButton()
+            viewLifecycleOwner.lifecycleScope.launch {
+                viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED){
+                    sharedViewModel.actions.collect{ action ->
+                        when(action){
+                            EditButtonsFragment.ToolbarToSectionInterface.action_add -> addDialog(requireContext())
+                            EditButtonsFragment.ToolbarToSectionInterface.action_remove -> removeButton()
+                        }
                     }
                 }
             }
+        }catch (e:Exception){
+            saveErrorToFile(requireContext(),e)
         }
+
 
         return binding.root
     }
@@ -224,5 +243,28 @@ class SectionFragment:Fragment(){
                 Log.i("FOLDER_ERROR",e.toString())
             }
         }
+    }
+}
+
+fun saveErrorToFile(context: Context, throwable: Throwable, message: String = "") {
+    try {
+        // Создаем (или открываем) файл во внутренней директории приложения
+        val logFile = File(context.getExternalFilesDir(null), "error_log.txt")
+
+        // Форматируем текущую дату и время
+        val timestamp = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.getDefault()).format(Date())
+
+        // Формируем текст записи
+        val logEntry = buildString {
+            appendLine("=== $timestamp ===")
+            if (message.isNotEmpty()) appendLine("Сообщение: $message")
+            appendLine(throwable.stackTraceToString())
+            appendLine() // Пустая строка для разделения записей
+        }
+
+        // appendText дописывает текст в конец файла, не перезаписывая старые логи
+        logFile.appendText(logEntry)
+    } catch (e: Exception) {
+        e.printStackTrace()
     }
 }
