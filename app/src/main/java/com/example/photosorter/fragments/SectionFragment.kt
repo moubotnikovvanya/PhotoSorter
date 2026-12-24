@@ -67,7 +67,7 @@ class SectionFragment:Fragment(){
     var list_buttons:MutableList<ButtonSettings> = mutableListOf<ButtonSettings>()
     var choosenUri:Uri? = null
     var selectedButton:Int = -1
-    var section:Int = 0
+    var section:Int = 1
 
     override fun onCreateView(
         inflater: LayoutInflater,
@@ -81,17 +81,7 @@ class SectionFragment:Fragment(){
             dbViewModel = ViewModelProvider(this).get(DbViewModel::class.java)
 
 
-            binding.buttonSaveButtonsSettings.setOnClickListener(){
-                viewLifecycleOwner.lifecycleScope.launch {
-                    requireContext().dataStore.updateData {
-                        it.toMutablePreferences().also { preferences ->
-                            preferences[prefNames.section] = section
-                        }
-                    }
-                }
-                dbViewModel.addSettings(section.toInt(),list_buttons)
-                findNavController().navigateUp()
-            }
+
 
             viewLifecycleOwner.lifecycleScope.launch {
                 list_buttons = withContext(Dispatchers.IO){
@@ -168,15 +158,15 @@ class SectionFragment:Fragment(){
         val title = dialog_binding.editTextButtonName.text
         dialog_binding.buttonSaveSettings.setOnClickListener(){
             if (choosenUri != null){
-                list_buttons.add(
-                    ButtonSettings(
-                        id = null,
-                        title = title.toString(),
-                        uri =  choosenUri!!,
-                        position_right = dialog_binding.switchPosition.isChecked,
-                        section_number = section.toInt()
-                    )
+                val new_button = ButtonSettings(
+                    id = null,
+                    title = title.toString(),
+                    uri =  choosenUri!!,
+                    position_right = dialog_binding.switchPosition.isChecked,
+                    section_number = section
                 )
+                dbViewModel.addSetting(new_button)
+                list_buttons.add(new_button)
                 main_dialog.dismiss()
                 renderButtons()
             }else{
@@ -228,6 +218,7 @@ class SectionFragment:Fragment(){
             }
         }
     }
+
 
     private val openDirectoryLauncher = registerForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri: Uri? ->
         if (uri != null) {

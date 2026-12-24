@@ -35,6 +35,7 @@ interface DaoDb {
         if (toInsert.isNotEmpty()) toInsert.forEach { addSetting(it) }
     }
 
+
     @Insert
     fun addSetting(entity: ButtonSettings)
 

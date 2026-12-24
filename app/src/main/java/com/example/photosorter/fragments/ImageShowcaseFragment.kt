@@ -49,18 +49,15 @@ class ImageShowcaseFragment: Fragment() {
         _binding = FragmentImageShowcaseBinding.inflate(inflater,container,false)
 
 
+
         val prefFlow: Flow<Int> = requireContext().dataStore.data.map { preferences ->
-            preferences[prefNames.section] ?: 1
+            preferences[prefNames.section]!!
         }
-
         dbViewModel = ViewModelProvider(this).get(DbViewModel::class.java)
-        viewLifecycleOwner.lifecycleScope.launch(Dispatchers.IO) {
-
+        viewLifecycleOwner.lifecycleScope.launch{
             prefFlow.collect{ section ->
                 list_buttons = dbViewModel.readSettings(section)                                  ////////////////////////////////////////
-                withContext(Dispatchers.Main){
-                    renderButtons(list_buttons)
-                }
+                renderButtons(list_buttons)
             }
         }
 

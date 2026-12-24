@@ -5,6 +5,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 class DbViewModel(application: Application): AndroidViewModel(application){
 
@@ -20,9 +21,16 @@ class DbViewModel(application: Application): AndroidViewModel(application){
             repository.addSettings(section,item)
         }
     }
+    fun addSetting(item: ButtonSettings){
+        viewModelScope.launch(Dispatchers.IO) {
+            repository.addSetting(item)
+        }
+    }
 
-    fun readSettings(section:Int):List<ButtonSettings>{
-        return repository.readSetting(section.toInt())
+    suspend fun readSettings(section:Int):List<ButtonSettings>{
+        return withContext(Dispatchers.IO){
+            repository.readSetting(section)
+        }
     }
 
     fun updateSetting(item: ButtonSettings){

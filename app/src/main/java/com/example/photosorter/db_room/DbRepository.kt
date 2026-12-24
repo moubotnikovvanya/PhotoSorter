@@ -5,6 +5,9 @@ class DbRepository(private val dao: DaoDb) {
     suspend fun addSettings(section: Int,settings:List<ButtonSettings>){
         dao.addSettings(section,settings)
     }
+    suspend fun addSetting(setting:ButtonSettings){
+        dao.addSetting(setting)
+    }
     fun readSetting(section:Int):List<ButtonSettings>{
         return dao.readSettings(section)
     }
